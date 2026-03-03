@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fantasy Baseball Research — 2026</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- DataTables -->
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <!-- DataTables Buttons (export) -->
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-dark:    #f4f6f8;
+      --bg-card:    #ffffff;
+      --bg-row:     #ffffff;
+      --bg-row-alt: #f8f9fa;
+      --border:     #dee2e6;
+      --accent:     #1f6feb;
+      --accent2:    #0d5bca;
+      --green:      #197d34;
+      --red:        #c0392b;
+      --yellow:     #856404;
+      --text:       #000000;
+      --muted:      #555555;
+    }
+
+    body {
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      background: #ffffff;
+      border-bottom: 2px solid var(--border);
+      padding: 1.5rem 0 1rem;
+    }
+    .app-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #000;
+    }
+    .app-header .badge-year {
+      background: var(--accent);
+      color: #fff;
+      font-size: .7rem;
+      padding: .25rem .55rem;
+      border-radius: 20px;
+      vertical-align: middle;
+      margin-left: .5rem;
+    }
+    .last-updated {
+      font-size: .78rem;
+      color: var(--muted);
+    }
+
+    /* ── Scrape Button ── */
+    #btn-scrape {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+      padding: .45rem 1.2rem;
+      border-radius: 6px;
+      transition: background .2s;
+    }
+    #btn-scrape:hover { background: var(--accent2); }
+    #btn-scrape:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* ── Tabs ── */
+    .nav-pills .nav-link {
+      color: #000;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .4rem 1rem;
+      font-size: .875rem;
+      font-weight: 500;
+    }
+    .nav-pills .nav-link:hover { color: #000; background: #e9ecef; }
+    .nav-pills .nav-link.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* ── Table ── */
+    .table-wrapper {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    table.dataTable thead th {
+      background: #f1f3f5;
+      color: #000;
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--border) !important;
+      white-space: nowrap;
+    }
+    table.dataTable thead th:hover { color: #000; background: #e9ecef; }
+
+    table.dataTable tbody tr {
+      background: var(--bg-row) !important;
+    }
+    table.dataTable tbody tr:nth-child(odd) {
+      background: var(--bg-row-alt) !important;
+    }
+    table.dataTable tbody tr:hover td {
+      background: #e8f0fe !important;
+    }
+    table.dataTable td {
+      border-bottom: 1px solid var(--border) !important;
+      color: #000;
+      font-size: .85rem;
+      vertical-align: middle;
+    }
+
+    /* Player name column */
+    .player-name { font-weight: 600; white-space: nowrap; color: #000; }
+    .player-meta { font-size: .72rem; color: var(--muted); }
+
+    /* Prospect badge */
+    .badge-prospect {
+      background: #ffc107;
+      color: #000;
+      font-size: .65rem;
+      padding: .15rem .4rem;
+      border-radius: 10px;
+      vertical-align: middle;
+      margin-left: .35rem;
+    }
+    /* MiLB level badge */
+    .badge-level {
+      background: #e0e7ff;
+      color: #1e40af;
+      font-size: .65rem;
+      padding: .15rem .4rem;
+      border-radius: 10px;
+      vertical-align: middle;
+      margin-left: .25rem;
+    }
+
+    /* Stat value coloring */
+    .stat-elite  { color: #197d34; font-weight: 700; }
+    .stat-great  { color: #0550ae; }
+    .stat-poor   { color: #c0392b; }
+
+    /* Rank badges */
+    .rank-badge {
+      display: inline-block;
+      background: #e9ecef;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
+      padding: .1rem .45rem;
+      font-size: .78rem;
+      font-weight: 600;
+      min-width: 2.2rem;
+      text-align: center;
+      color: #000;
+    }
+    .rank-badge.top10  { background: #d4edda; border-color: #28a745; color: #155724; }
+    .rank-badge.top25  { background: #cce5ff; border-color: #004085; color: #004085; }
+
+    /* DataTables controls */
+    .dataTables_wrapper .dataTables_filter input {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: #000;
+      border-radius: 6px;
+      padding: .3rem .6rem;
+    }
+    .dataTables_wrapper .dataTables_filter input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .dataTables_wrapper .dataTables_length select {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: #000;
+      border-radius: 4px;
+      padding: .2rem .4rem;
+    }
+    .dataTables_wrapper .dataTables_info,
+    .dataTables_wrapper .dataTables_length label {
+      color: #000;
+      font-size: .8rem;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+      color: #000 !important;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+      background: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: #fff !important;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+      background: #e9ecef !important;
+      border-color: var(--border) !important;
+      color: #000 !important;
+    }
+
+    /* Buttons plugin */
+    .dt-buttons .btn {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: #000;
+      font-size: .78rem;
+    }
+    .dt-buttons .btn:hover { background: #e9ecef; color: #000; }
+
+    /* Spinner overlay */
+    #scrape-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,.88);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    #scrape-overlay.show { display: flex; }
+    #scrape-overlay p { color: #000; font-size: 1rem; }
+
+    /* Alert toast */
+    #toast-wrap { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 10000; }
+
+    .stat-na { color: #999; font-style: italic; font-size: .78rem; }
+
+    /* Position column select filter */
+    .pos-col-select {
+      display: block;
+      width: 100%;
+      margin-top: .25rem;
+      padding: .1rem .25rem;
+      font-size: .7rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #fff;
+      color: #000;
+      cursor: pointer;
+    }
+
+    /* Legend */
+    .legend-dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ───────────────────── Header ───────────────────── -->
+<div class="app-header">
+  <div class="container-fluid px-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div>
+        <h1>
+          ⚾ Fantasy Baseball Research
+          <span class="badge-year">2026</span>
+        </h1>
+        <div class="last-updated mt-1">
+          {% if last_updated %}
+            Data last updated: {{ last_updated }}
+          {% else %}
+            No data yet — click <strong>Refresh Data</strong> to scrape FantasyPros.
+          {% endif %}
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <div>
+          <span class="legend-dot" style="background:var(--green)"></span><small style="color:#000">Elite</small>&nbsp;
+          <span class="legend-dot" style="background:#58a6ff"></span><small style="color:#000">Great</small>&nbsp;
+          <span class="legend-dot" style="background:var(--red)"></span><small style="color:#000">Poor</small>
+          &nbsp;&nbsp;<small style="color:#000">WAR: Steamer/ZiPS avg (FanGraphs)</small>
+        </div>
+        <button id="btn-scrape" onclick="startScrape()">
+          🔄 Refresh Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-pills mt-3 gap-1" id="viewTabs">
+      <li class="nav-item">
+        <button class="nav-link active" data-tab="all" onclick="switchTab(this,'all')">All Players</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-tab="batter" onclick="switchTab(this,'batter')">Batters</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-tab="pitcher" onclick="switchTab(this,'pitcher')">Pitchers</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-tab="prospect" onclick="switchTab(this,'prospect')">Prospects</button>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- ───────────────────── Main content ───────────────────── -->
+<div class="container-fluid px-4 py-4">
+
+  <div class="table-wrapper p-3">
+    <table id="players-table" class="table table-borderless dataTable w-100" style="font-size:.85rem">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>ADP</th>
+          <th>Player</th>
+          <th>Pos</th>
+          <th>Team</th>
+          <!-- Batter -->
+          <th title="Home Runs">HR</th>
+          <th title="Runs Batted In">RBI</th>
+          <th title="Runs Scored">R</th>
+          <th title="Stolen Bases">SB</th>
+          <th title="On-base Plus Slugging">OPS</th>
+          <th title="Wins Above Replacement — batters (Steamer/ZiPS avg via FanGraphs)">bWAR</th>
+          <!-- Pitcher -->
+          <th title="Strikeouts">K</th>
+          <th title="Strikeouts per 9 innings">K/9</th>
+          <th title="Quality Starts">QS</th>
+          <th title="Saves + Holds">SV+HLD</th>
+          <th title="Earned Run Average">ERA</th>
+          <th title="Wins Above Replacement — pitchers (Steamer/ZiPS avg via FanGraphs)">pWAR</th>
+          <!-- Prospect -->
+          <th title="Prospect Rank">#Pros</th>
+          <th title="Expected MLB arrival">ETA</th>
+        </tr>
+      </thead>
+      <tbody id="table-body">
+        <tr>
+          <td colspan="19" class="text-center py-5 stat-na">
+            No data loaded. Click <strong>Refresh Data</strong> to scrape FantasyPros.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ───────────────────── Scrape overlay ───────────────────── -->
+<div id="scrape-overlay">
+  <div class="spinner-border text-primary" role="status" style="width:3rem;height:3rem;"></div>
+  <p>Scraping FantasyPros data… this takes 1–2 minutes.</p>
+  <small style="color:#000">Fetching rankings, ADP, prospects &amp; projections</small>
+</div>
+
+<!-- ───────────────────── Toast ───────────────────── -->
+<div id="toast-wrap">
+  <div id="toast" class="toast align-items-center text-white border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="toast-msg">Done!</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────────── Scripts ───────────────────── -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+
+<script>
+/* ── State ── */
+let dt = null;
+let currentTab = 'all';
+let allPlayers = [];
+let activePosFilter = new Set(); // empty = show all
+
+/* ── Position custom search (registered once) ── */
+$.fn.dataTable.ext.search.push(function(settings, data, dataIndex, rowData) {
+  if (activePosFilter.size === 0) return true;
+  const playerPos = (rowData.position || '').split(',').map(p => p.trim()).filter(Boolean);
+  return playerPos.some(p => activePosFilter.has(p));
+});
+
+/* ── DataTable init ── */
+function initTable() {
+  if (dt) { dt.destroy(); }
+  dt = $('#players-table').DataTable({
+    data: [],
+    columns: [
+      { data: '_rank',         title: 'Rank',   render: (v,t,r) => t!=='display' ? (v??9999)       : renderRank(v) },
+      { data: 'adp',           title: 'ADP',    render: (v,t,r) => t!=='display' ? (v??9999)       : renderAdp(v) },
+      { data: 'name',          title: 'Player', render: (v,t,r) => t!=='display' ? v               : renderName(v,t,r) },
+      { data: 'position',      title: 'Pos',    render: (v,t,r) => v || '—' },
+      { data: 'team',          title: 'Team',   render: (v,t,r) => v || '—' },
+      // Batter
+      { data: 'hr',          title: 'HR',     render: (v,t,r) => t!=='display' ? (v??-1) : renderBatterStat(v,t,r,'hr') },
+      { data: 'rbi',         title: 'RBI',    render: (v,t,r) => t!=='display' ? (v??-1) : renderBatterStat(v,t,r,'rbi') },
+      { data: 'runs',        title: 'R',      render: (v,t,r) => t!=='display' ? (v??-1) : renderBatterStat(v,t,r,'runs') },
+      { data: 'sb',          title: 'SB',     render: (v,t,r) => t!=='display' ? (v??-1) : renderBatterStat(v,t,r,'sb') },
+      { data: 'ops',         title: 'OPS',    render: (v,t,r) => t!=='display' ? (v??-1) : renderBatterStat(v,t,r,'ops') },
+      { data: 'batter_war',  title: 'bWAR',   render: (v,t,r) => t!=='display' ? (v??-99): renderWar(v,t,r) },
+      // Pitcher
+      { data: 'k',           title: 'K',      render: (v,t,r) => t!=='display' ? (v??-1) : renderPitcherStat(v,t,r,'k') },
+      { data: 'k_per_9',     title: 'K/9',    render: (v,t,r) => t!=='display' ? (v??-1) : renderPitcherStat(v,t,r,'k_per_9') },
+      { data: 'qs',          title: 'QS',     render: (v,t,r) => t!=='display' ? (v??-1) : renderPitcherStat(v,t,r,'qs') },
+      { data: 'saves_holds', title: 'SV+HLD', render: (v,t,r) => t!=='display' ? (v??-1) : renderPitcherStat(v,t,r,'saves_holds') },
+      { data: 'era',         title: 'ERA',    render: (v,t,r) => t!=='display' ? (v??99) : renderPitcherStat(v,t,r,'era') },
+      { data: 'pitcher_war', title: 'pWAR',   render: (v,t,r) => t!=='display' ? (v??-99): renderWar(v,t,r) },
+      // Prospect
+      { data: 'prospect_rank', title: '#Pros', render: (v,t,r) => t!=='display' ? (v??9999) : renderProspectRank(v) },
+      { data: 'prospect_eta',  title: 'ETA',   render: (v,t,r) => v || '—' },
+    ],
+    order: [[0, 'asc']],
+    pageLength: 50,
+    lengthMenu: [[25, 50, 100, 250, -1], [25, 50, 100, 250, 'All']],
+    dom: '<"row mb-2"<"col-sm-6"l><"col-sm-6 text-end"Bf>>rt<"row mt-2"<"col-sm-5"i><"col-sm-7"p>>',
+    buttons: [
+      { extend: 'csvHtml5', text: '⬇ Export CSV', className: 'btn btn-sm' },
+      { extend: 'copyHtml5', text: '📋 Copy', className: 'btn btn-sm' },
+    ],
+    language: {
+      search: '',
+      searchPlaceholder: '🔍 Search players…',
+      emptyTable: 'No data — click Refresh Data to load.',
+      zeroRecords: 'No matching players found.',
+    },
+    initComplete: function() {
+      const api = this.api();
+      $('<select class="pos-col-select"><option value="">All</option></select>')
+        .appendTo($(api.column(3).header()))
+        .on('click', e => e.stopPropagation())
+        .on('change', function() {
+          const val = this.value;
+          activePosFilter.clear();
+          if (val) activePosFilter.add(val);
+          api.draw();
+        });
+    },
+  });
+}
+
+/* ── Stat thresholds for colour-coding ── */
+const thresholds = {
+  hr:          { elite: 35,    great: 25,   poor: 10  },
+  rbi:         { elite: 100,   great: 80,   poor: 45  },
+  runs:        { elite: 100,   great: 80,   poor: 45  },
+  sb:          { elite: 30,    great: 20,   poor: 5   },
+  ops:         { elite: 0.900, great: 0.800,poor: 0.700 },
+  k:           { elite: 200,   great: 160,  poor: 100 },
+  k_per_9:     { elite: 11,    great: 9.5,  poor: 7.0 },
+  qs:          { elite: 20,    great: 15,   poor: 8   },
+  saves_holds: { elite: 30,    great: 20,   poor: 5   },
+  era:         { elite_lo: 2.80, great_lo: 3.40, poor_hi: 4.50 },
+};
+
+function statClass(key, val) {
+  if (val === null || val === undefined) return '';
+  const t = thresholds[key];
+  if (!t) return '';
+  if (t.elite_lo !== undefined) {   // lower is better (ERA)
+    if (val <= t.elite_lo) return 'stat-elite';
+    if (val <= t.great_lo) return 'stat-great';
+    if (val >= t.poor_hi)  return 'stat-poor';
+    return '';
+  }
+  if (val >= t.elite) return 'stat-elite';
+  if (val >= t.great) return 'stat-great';
+  if (val <= t.poor)  return 'stat-poor';
+  return '';
+}
+
+function fmt(val, decimals = 0) {
+  if (val === null || val === undefined) return '<span class="stat-na">—</span>';
+  return decimals > 0 ? parseFloat(val).toFixed(decimals) : Math.round(val);
+}
+
+function renderBatterStat(v, type, row, key) {
+  if (row.player_type !== 'batter') return '<span class="stat-na">—</span>';
+  const cls = statClass(key, v);
+  const decimals = key === 'ops' ? 3 : 0;
+  return `<span class="${cls}">${fmt(v, decimals)}</span>`;
+}
+
+function renderPitcherStat(v, type, row, key) {
+  if (row.player_type !== 'pitcher') return '<span class="stat-na">—</span>';
+  const cls = statClass(key, v);
+  const decimals = key === 'era' || key === 'k_per_9' ? 2 : 0;
+  return `<span class="${cls}">${fmt(v, decimals)}</span>`;
+}
+
+function renderWar(v, type, row) {
+  if (v === null || v === undefined) return '<span class="stat-na">N/A</span>';
+  const cls = v >= 5 ? 'stat-elite' : v >= 3 ? 'stat-great' : v < 0 ? 'stat-poor' : '';
+  return `<span class="${cls}">${parseFloat(v).toFixed(1)}</span>`;
+}
+
+function renderRank(v) {
+  if (v === null || v === undefined) return '<span class="stat-na">—</span>';
+  const cls = v <= 10 ? 'top10' : v <= 25 ? 'top25' : '';
+  return `<span class="rank-badge ${cls}">${v}</span>`;
+}
+
+function renderAdp(v) {
+  if (v === null || v === undefined) return '<span class="stat-na">—</span>';
+  return parseFloat(v).toFixed(1);
+}
+
+function renderName(v, type, row) {
+  let html = `<span class="player-name">${v}</span>`;
+  if (row.is_prospect) {
+    html += '<span class="badge-prospect">PROSPECT</span>';
+  }
+  if (row.level) {
+    html += `<span class="badge-level">${row.level}</span>`;
+  }
+  return html;
+}
+
+function renderProspectRank(v) {
+  if (v === null || v === undefined) return '<span class="stat-na">—</span>';
+  return `<span class="rank-badge">${v}</span>`;
+}
+
+/* ── Position column select ── */
+function refreshPosSelect(players) {
+  const select = document.querySelector('.pos-col-select');
+  if (!select) return;
+
+  const posSet = new Set();
+  players.forEach(p => {
+    if (p.position) p.position.split(',').forEach(pos => { const t = pos.trim(); if (t) posSet.add(t); });
+  });
+
+  const order = ['C', '1B', '2B', '3B', 'SS', 'OF', 'MI', 'CI', 'UTIL', 'SP', 'RP'];
+  const sorted = [...posSet].sort((a, b) => {
+    const ai = order.indexOf(a), bi = order.indexOf(b);
+    if (ai !== -1 && bi !== -1) return ai - bi;
+    if (ai !== -1) return -1;
+    if (bi !== -1) return 1;
+    return a.localeCompare(b);
+  });
+
+  select.innerHTML = '<option value="">All</option>';
+  sorted.forEach(pos => {
+    const opt = document.createElement('option');
+    opt.value = pos; opt.textContent = pos;
+    select.appendChild(opt);
+  });
+  select.value = '';
+  activePosFilter.clear();
+}
+
+/* ── Column visibility by tab ── */
+// Column indices: 0:Rank 1:ADP 2:Player 3:Pos 4:Team
+//   5:HR 6:RBI 7:R 8:SB 9:OPS 10:bWAR   (batter)
+//   11:K 12:K/9 13:QS 14:SV+HLD 15:ERA 16:pWAR  (pitcher)
+//   17:#Pros 18:ETA  (prospect)
+const BATTER_COLS   = [5, 6, 7, 8, 9, 10];
+const PITCHER_COLS  = [11, 12, 13, 14, 15, 16];
+const PROSPECT_COLS = [17, 18];
+
+function setColumnVisibility(tab) {
+  if (!dt) return;
+  const show = (cols) => cols.forEach(i => dt.column(i).visible(true,  false));
+  const hide  = (cols) => cols.forEach(i => dt.column(i).visible(false, false));
+
+  if (tab === 'batter') {
+    show(BATTER_COLS); hide(PITCHER_COLS); hide(PROSPECT_COLS);
+  } else if (tab === 'pitcher') {
+    hide(BATTER_COLS); show(PITCHER_COLS); hide(PROSPECT_COLS);
+  } else {
+    // all & prospect: show everything
+    show(BATTER_COLS); show(PITCHER_COLS); show(PROSPECT_COLS);
+  }
+  dt.columns.adjust().draw(false);
+}
+
+/* ── Tab switching ── */
+function switchTab(el, tab) {
+  document.querySelectorAll('#viewTabs .nav-link').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = tab;
+  loadPlayers();
+}
+
+/* ── Load players from API ── */
+function loadPlayers() {
+  let url = '/api/players';
+  if (currentTab === 'batter')   url += '?type=batter';
+  if (currentTab === 'pitcher')  url += '?type=pitcher';
+  if (currentTab === 'prospect') url += '?prospects=1';
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      data.forEach((p, i) => { p._rank = i + 1; });
+      allPlayers = data;
+      if (!dt) initTable();
+      refreshPosSelect(data);
+      dt.clear().rows.add(data).order([[0, 'asc']]).draw();
+      setColumnVisibility(currentTab);
+    })
+    .catch(e => console.error('Failed to load players:', e));
+}
+
+/* ── Scrape trigger ── */
+function startScrape() {
+  document.getElementById('scrape-overlay').classList.add('show');
+  document.getElementById('btn-scrape').disabled = true;
+
+  fetch('/api/scrape', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('scrape-overlay').classList.remove('show');
+      document.getElementById('btn-scrape').disabled = false;
+
+      if (data.status === 'success') {
+        showToast(`✅ Loaded ${data.count} players`, 'success');
+        loadPlayers();
+        // Update last-updated text
+        const now = new Date();
+        document.querySelector('.last-updated').textContent =
+          'Data last updated: ' + now.toLocaleString('en-US', { timeZone: 'UTC' }) + ' UTC';
+      } else {
+        showToast('❌ Scrape failed: ' + data.message, 'danger');
+      }
+    })
+    .catch(e => {
+      document.getElementById('scrape-overlay').classList.remove('show');
+      document.getElementById('btn-scrape').disabled = false;
+      showToast('❌ Network error — check the console.', 'danger');
+      console.error(e);
+    });
+}
+
+function showToast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  const msgEl = document.getElementById('toast-msg');
+  el.className = `toast align-items-center text-white border-0 bg-${type}`;
+  msgEl.textContent = msg;
+  new bootstrap.Toast(el, { delay: 5000 }).show();
+}
+
+/* ── Init ── */
+$(document).ready(function () {
+  initTable();
+  loadPlayers();
+});
+</script>
+</body>
+</html>
