@@ -9,3 +9,4 @@ COPY . .
 RUN mkdir -p instance
 
 CMD gunicorn --bind 0.0.0.0:${PORT:-8080} --timeout 300 --workers 1 app:app
+
