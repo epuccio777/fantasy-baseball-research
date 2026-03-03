@@ -629,18 +629,10 @@ function startScrape() {
   fetch('/api/scrape', { method: 'POST' })
     .then(r => r.json())
     .then(data => {
-      document.getElementById('scrape-overlay').classList.remove('show');
-      document.getElementById('btn-scrape').disabled = false;
-
-      if (data.status === 'success') {
-        showToast(`✅ Loaded ${data.count} players`, 'success');
-        loadPlayers();
-        // Update last-updated text
-        const now = new Date();
-        document.querySelector('.last-updated').textContent =
-          'Data last updated: ' + now.toLocaleString('en-US', { timeZone: 'UTC' }) + ' UTC';
+      if (data.status === 'started' || data.status === 'running') {
+        pollScrapeStatus();
       } else {
-        showToast('❌ Scrape failed: ' + data.message, 'danger');
+        finishScrape(data);
       }
     })
     .catch(e => {
@@ -649,6 +641,36 @@ function startScrape() {
       showToast('❌ Network error — check the console.', 'danger');
       console.error(e);
     });
+}
+
+function pollScrapeStatus() {
+  setTimeout(() => {
+    fetch('/api/scrape/status')
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === 'running') {
+          pollScrapeStatus(); // keep polling
+        } else {
+          finishScrape(data);
+        }
+      })
+      .catch(() => pollScrapeStatus()); // retry on network hiccup
+  }, 3000); // poll every 3 seconds
+}
+
+function finishScrape(data) {
+  document.getElementById('scrape-overlay').classList.remove('show');
+  document.getElementById('btn-scrape').disabled = false;
+
+  if (data.status === 'done' || data.status === 'success') {
+    showToast(`✅ Loaded ${data.count} players`, 'success');
+    loadPlayers();
+    const now = new Date();
+    document.querySelector('.last-updated').textContent =
+      'Data last updated: ' + now.toLocaleString('en-US', { timeZone: 'UTC' }) + ' UTC';
+  } else {
+    showToast('❌ Scrape failed: ' + (data.error || data.message || 'unknown error'), 'danger');
+  }
 }
 
 function showToast(msg, type = 'success') {
