@@ -1,0 +1,42 @@
+"""
+Sync local database to Railway.
+Usage: python sync_to_cloud.py https://YOUR-RAILWAY-URL your-secret
+"""
+import sys
+import json
+import requests
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python sync_to_cloud.py https://YOUR-RAILWAY-URL [secret]")
+        sys.exit(1)
+
+    railway_url = sys.argv[1].rstrip("/")
+    secret = sys.argv[2] if len(sys.argv) > 2 else ""
+
+    # Read data from local app
+    print("Reading local data...")
+    resp = requests.get("http://127.0.0.1:5000/api/players")
+    resp.raise_for_status()
+    players = resp.json()
+
+    # Also grab batters, pitchers, prospects to get the full set
+    all_players = {p["name"]: p for p in players}
+    for endpoint in ["?type=batter", "?type=pitcher", "?prospects=1"]:
+        r = requests.get(f"http://127.0.0.1:5000/api/players{endpoint}")
+        for p in r.json():
+            all_players[p["name"]] = p
+    data = list(all_players.values())
+
+    print(f"Sending {len(data)} players to {railway_url}...")
+    headers = {"Content-Type": "application/json"}
+    if secret:
+        headers["X-Import-Secret"] = secret
+
+    resp = requests.post(f"{railway_url}/api/import", json=data, headers=headers, timeout=60)
+    resp.raise_for_status()
+    result = resp.json()
+    print(f"Done! {result}")
+
+if __name__ == "__main__":
+    main()

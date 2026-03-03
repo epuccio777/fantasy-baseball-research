@@ -1,4 +1,5 @@
 import logging
+import os
 import threading
 from datetime import datetime
 
@@ -140,6 +141,53 @@ def trigger_scrape():
 @app.route("/api/scrape/status")
 def scrape_status():
     return jsonify(scrape_state)
+
+
+@app.route("/api/import", methods=["POST"])
+def import_players():
+    secret = os.environ.get("IMPORT_SECRET", "")
+    if secret and request.headers.get("X-Import-Secret") != secret:
+        return jsonify({"status": "error", "message": "Unauthorized"}), 401
+
+    players_data = request.get_json()
+    if not players_data:
+        return jsonify({"status": "error", "message": "No data"}), 400
+
+    now = datetime.utcnow()
+    with app.app_context():
+        Player.query.delete()
+        db.session.commit()
+        for p in players_data:
+            player = Player(
+                name=p["name"],
+                team=p.get("team", ""),
+                position=p.get("position", ""),
+                player_type=p.get("player_type", "batter"),
+                is_prospect=p.get("is_prospect", False),
+                overall_rank=p.get("overall_rank"),
+                adp=p.get("adp"),
+                prospect_rank=p.get("prospect_rank"),
+                prospect_eta=p.get("prospect_eta"),
+                level=p.get("level"),
+                hr=p.get("hr"),
+                rbi=p.get("rbi"),
+                runs=p.get("runs"),
+                sb=p.get("sb"),
+                ops=p.get("ops"),
+                batter_war=p.get("batter_war"),
+                k=p.get("k"),
+                k_per_9=p.get("k_per_9"),
+                qs=p.get("qs"),
+                saves_holds=p.get("saves_holds"),
+                era=p.get("era"),
+                pitcher_war=p.get("pitcher_war"),
+                last_updated=now,
+            )
+            db.session.add(player)
+        db.session.commit()
+
+    logging.info(f"Import complete: {len(players_data)} players loaded.")
+    return jsonify({"status": "success", "count": len(players_data)})
 
 
 if __name__ == "__main__":
