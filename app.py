@@ -153,10 +153,12 @@ def import_players():
     if not players_data:
         return jsonify({"status": "error", "message": "No data"}), 400
 
+    append = request.args.get("append") == "1"
     now = datetime.utcnow()
     with app.app_context():
-        Player.query.delete()
-        db.session.commit()
+        if not append:
+            Player.query.delete()
+            db.session.commit()
         for p in players_data:
             player = Player(
                 name=p["name"],

@@ -33,10 +33,18 @@ def main():
     if secret:
         headers["X-Import-Secret"] = secret
 
-    resp = requests.post(f"{railway_url}/api/import", json=data, headers=headers, timeout=60)
-    resp.raise_for_status()
-    result = resp.json()
-    print(f"Done! {result}")
+    # Send in chunks of 300 to avoid timeouts
+    chunk_size = 300
+    total_sent = 0
+    for i in range(0, len(data), chunk_size):
+        chunk = data[i:i + chunk_size]
+        endpoint = "/api/import" if i == 0 else "/api/import?append=1"
+        resp = requests.post(f"{railway_url}{endpoint}", json=chunk, headers=headers, timeout=120)
+        resp.raise_for_status()
+        total_sent += len(chunk)
+        print(f"  Sent {total_sent}/{len(data)} players...")
+
+    print(f"Done! {total_sent} players synced to Railway.")
 
 if __name__ == "__main__":
     main()
